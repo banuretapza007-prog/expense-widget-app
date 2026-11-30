@@ -28,7 +28,7 @@ window.x2Pin=async()=>{if(x.pin){showConfirm('ปิด PIN','ต้องกา
 const oS=window.saveState;
 window.saveState=function(a){const n=state.transactions.length,t=state.transactions[0];
  if(n===lastN+1&&t&&t.walletId===undefined){const s=$('tx-wallet');if(s&&s.value)t.walletId=s.value;const to=x.transfers[t.categoryId];if(to&&t.type==='expense'&&to!==t.walletId&&x.wallets.some(w=>w.id===to)){t.type='transfer';t.toWallet=to}}
- lastN=n;return oS(a)};
+ lastN=n;const rr=oS(a);setTimeout(packSlips,50);return rr};
 const bal=id=>state.transactions.reduce((s,t)=>{const v=Number(t.amount);if(t.type==='transfer')return s+(t.toWallet===id?v:0)-(t.walletId===id?v:0);return t.walletId===id?s+(t.type==='income'?v:-v):s},0);
 const unB=()=>state.transactions.filter(t=>t.type!=='transfer'&&!x.wallets.some(w=>w.id===t.walletId)).reduce((s,t)=>s+(t.type==='income'?1:-1)*Number(t.amount),0);
 const unT=()=>state.transactions.filter(t=>t.type!=='transfer'&&!x.wallets.some(w=>w.id===t.walletId));
@@ -110,6 +110,39 @@ window.renderHistoryList=function(){oH2();const L=$('transaction-list'),inp=$('x
  const sm=$('x2-daysum');if(sm)sm.innerHTML=`<b>📅 ${want}${day===getTodayStr()?' (วันนี้)':''}</b>`+(n?` • ${n} รายการ${exp?` • <span class="text-rose-600 font-bold">จ่าย ${formatTHB(exp)}</span>`:''}${inc?` • <span class="text-emerald-600 font-bold">รับ ${formatTHB(inc)}</span>`:''}`:' • ไม่มีรายการ');
  $('transaction-empty').classList.toggle('hidden',n>0)};
 
+/* รูปสลิปเก็บใน IndexedDB */
+const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('wallet_slips',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const idbPut=async(k,v)=>{const d=await idb();return new Promise((res,rej)=>{const t=d.transaction('s','readwrite');t.objectStore('s').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})};
+const idbGet=async k=>{try{const d=await idb();return await new Promise(res=>{const r=d.transaction('s').objectStore('s').get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)})}catch(e){return null}};
+let packing=false;
+async function packSlips(){if(packing)return;packing=true;let ch=false;
+ try{for(const t of state.transactions){const u=t.slipDataUrl;if(u&&u.startsWith('data:')){await idbPut(t.id,u);if(t.slipDataUrl===u){t.slipDataUrl='idb:'+t.id;ch=true}}}}catch(e){}
+ packing=false;if(ch)oS()}
+window.openSlipViewer=async id=>{const t=state.transactions.find(v=>v.id===id);if(!t||!t.slipDataUrl)return;let u=t.slipDataUrl;if(u.startsWith('idb:'))u=await idbGet(u.slice(4));if(!u){showToast('ไม่พบรูปสลิป','error');return}$('modal-slip-img').src=u;openModal('modal-slip-view')};
+
+/* สำรอง/กู้คืนครบทุกส่วน + CSV มีกระเป๋า */
+const dl=(n,c,t)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:t}));a.download=n;a.click()};
+window.exBackup=async()=>{const slips={};for(const t of state.transactions)if(t.slipDataUrl&&t.slipDataUrl.startsWith('idb:')){const u=await idbGet(t.id);if(u)slips[t.id]=u}
+ let e1={};try{e1=JSON.parse(localStorage.getItem('wallet_extras_v1')||'{}')}catch(_){}
+ dl(`wallet-backup-${getTodayStr()}.json`,JSON.stringify({v:2,monthlyBudget:state.monthlyBudget,categories:state.categories,transactions:state.transactions,extras:e1,extras2:x,slips}),'application/json');
+ x.lastBackup=Date.now();save();showToast('สำรองข้อมูลครบทุกส่วนแล้ว')};
+window.exRestore=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.transactions)||!Array.isArray(d.categories))throw 0;
+ showConfirm('กู้คืนข้อมูล',`จะแทนที่ข้อมูลทั้งหมดด้วยไฟล์สำรอง (${d.transactions.length} รายการ) ยืนยันหรือไม่?`,async()=>{
+  for(const k in(d.slips||{}))await idbPut(k,d.slips[k]);
+  localStorage.setItem(STORAGE_KEY,JSON.stringify({monthlyBudget:d.monthlyBudget||15000,categories:d.categories,transactions:d.transactions}));
+  localStorage.setItem('wallet_extras_v1',JSON.stringify(d.extras||{}));if(d.extras2)localStorage.setItem(K,JSON.stringify(d.extras2));location.reload()})}catch(_){showToast('ไฟล์สำรองไม่ถูกต้อง','error')}};r.readAsText(f);e.target.value=''};
+window.exportCSV=()=>{if(!state.transactions.length){showToast('ยังไม่มีรายการให้ส่งออก','error');return}
+ const q=v=>`"${String(v==null?'':v).replace(/"/g,'""')}"`,H=['วันที่','เวลา','ประเภท','หมวดหมู่','กระเป๋า','จำนวนเงิน (บาท)','บันทึกเพิ่มเติม'];
+ const R=state.transactions.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(t=>{const c=state.categories.find(k=>k.id===t.categoryId),tr=t.type==='transfer';
+  return [q(t.date),q(t.time),q(t.type==='income'?'รายรับ':tr?'โอนระหว่างกระเป๋า':'รายจ่าย'),q(c?c.name:'ทั่วไป'),q(tr?wn(t.walletId)+' → '+wn(t.toWallet):x.wallets.some(k=>k.id===t.walletId)?wn(t.walletId):'ไม่ระบุ'),t.amount,q(t.note)].join(',')});
+ dl(`expense-report-${getTodayStr()}.csv`,'\uFEFF'+[H.join(','),...R].join('\n'),'text/csv;charset=utf-8;');showToast('ส่งออกไฟล์ CSV เรียบร้อยแล้ว')};
+const oE=window.exSaveEdit;window.exSaveEdit=id=>{const t=state.transactions.find(v=>v.id===id),w=$('e-wallet');if(t&&w)t.walletId=w.value;oE(id)};
+
+/* แจ้งเวอร์ชันใหม่ */
+function upBanner(){if($('x2-up'))return;const b=document.createElement('div');b.id='x2-up';b.style.cssText='position:fixed;left:12px;right:12px;bottom:4.5rem;z-index:60';b.innerHTML='<button class="w-full py-3 rounded-2xl bg-slate-900 text-white font-semibold shadow-lg">🔄 มีเวอร์ชันใหม่ แตะเพื่ออัปเดต</button>';b.onclick=()=>location.reload();document.body.appendChild(b)}
+if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller,chk=()=>navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>0);
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)upBanner()});document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});chk()}
+
 addEventListener('DOMContentLoaded',()=>{
  [['x2-w','👛 กระเป๋า']].forEach(a=>mk(...a));
  const box=document.createElement('section');box.id='x2-box';box.className='bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-3';
@@ -121,6 +154,12 @@ addEventListener('DOMContentLoaded',()=>{
  {const h=$('transaction-list').closest('section'),t=h.querySelector('h2'),p=h.querySelector('p');if(t)t.textContent='ประวัติรายวัน';if(p)p.textContent='ดูทีละวัน กดลูกศรหรือเลือกวันที่เพื่อดูย้อนหลัง แตะ ✏️ เพื่อแก้ไข';
   $('transaction-list').insertAdjacentHTML('beforebegin',`<div class="flex items-center gap-2 mb-2"><button onclick="x2Day(-1)" class="${BT}">‹</button><input id="x2-day" type="date" onchange="x2SetDay(this.value)" class="${I} flex-1 text-center"><button onclick="x2Day(1)" class="${BT}">›</button><button onclick="x2SetDay('')" class="${BT}">วันนี้</button></div><p id="x2-daysum" class="text-xs text-slate-600 mb-1"></p>`);
   const fm=$('filter-month');if(fm)fm.style.display='none'}
+ new MutationObserver(()=>{const b=$('m-edit-b'),sv=b&&b.querySelector('button[onclick^="exSaveEdit"]');if(!sv||$('e-wallet'))return;
+  const id=(sv.getAttribute('onclick').match(/'(.+?)'/)||[])[1],t=state.transactions.find(v=>v.id===id);
+  sv.insertAdjacentHTML('beforebegin',`<select id="e-wallet" class="${I}"><option value="">ไม่ระบุกระเป๋า</option>${x.wallets.map(w=>`<option value="${w.id}">${w.emoji} ${esc(w.name)}</option>`).join('')}</select>`);if(t&&t.walletId)$('e-wallet').value=t.walletId}).observe($('m-edit-b'),{childList:true});
+ if(!x.lastBackup){x.lastBackup=Date.now();save()}
+ if(Date.now()-x.lastBackup>6048e5&&x.nag!==getTodayStr()){x.nag=getTodayStr();save();setTimeout(()=>showToast('⏰ ยังไม่ได้สำรองข้อมูลเกิน 7 วัน ไปที่ ⚙️ → สำรองข้อมูล','error'),1500)}
+ packSlips();
  buildPager();lastN=state.transactions.length;renderAll();
  const a=new URLSearchParams(location.search).get('action');
  if(a){history.replaceState(null,'',location.pathname);setTimeout(()=>{if(a==='scan'&&$('slip-file-input'))$('slip-file-input').click();else{$('tx-amount').scrollIntoView({block:'center'});$('tx-amount').focus()}},400)}
