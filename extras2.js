@@ -35,10 +35,11 @@ const unT=()=>state.transactions.filter(t=>t.type!=='transfer'&&!x.wallets.some(
 window.x2Assign=()=>{open('x2-w',`<p class="text-sm">มี <b>${unT().length}</b> รายการเก่าที่ยังไม่ได้เลือกกระเป๋า (ยอดรวม ${formatTHB(unB())}) ย้ายทั้งหมดเข้ากระเป๋า:</p><select id="as-w" class="${I}">${x.wallets.map(w=>`<option value="${w.id}" ${w.id==='w_bank'?'selected':''}>${w.emoji} ${esc(w.name)}</option>`).join('')}</select><button onclick="x2DoAssign()" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-semibold">ย้ายทั้งหมด</button>`)};
 window.x2DoAssign=()=>{const id=$('as-w').value;unT().forEach(t=>t.walletId=id);saveState();closeModal('x2-w');renderAll();showToast('ย้ายรายการเก่าเข้ากระเป๋าแล้ว')};
 const cn=id=>(state.categories.find(c=>c.id===id)||{name:'?'}).name,wn=id=>(x.wallets.find(w=>w.id===id)||{name:'?'}).name;
-window.x2Wallets=()=>{open('x2-w',x.wallets.map(w=>{const tc=Object.keys(x.transfers).find(k=>x.transfers[k]===w.id);return `<div class="flex justify-between items-center border-b border-slate-100 pb-2"><span>${w.emoji} ${esc(w.name)} • <b class="font-num">${formatTHB(bal(w.id))}</b>${tc?`<br><span class="text-xs text-emerald-600">เลือกหมวด "${esc(cn(tc))}" = โอนเข้ากระเป๋านี้</span>`:''}</span><button onclick="x2DelW('${w.id}')" class="text-rose-500">🗑</button></div>`}).join('')+`<div class="flex gap-2"><input id="w-e" value="🏪" class="${I} w-16 text-center"><input id="w-n" placeholder="ชื่อกระเป๋า เช่น 7-11" class="${I}"></div><label class="flex items-start gap-2 text-xs text-slate-600"><input id="w-t" type="checkbox" checked class="mt-0.5"><span>สร้างหมวดหมู่ชื่อเดียวกัน เมื่อเลือกหมวดนี้ระบบจะย้ายเงินจากกระเป๋าที่เลือกในฟอร์มเข้ากระเป๋านี้ให้เอง (ไม่นับเป็นรายจ่าย ไม่ต้องจดซ้ำ)</span></label><button onclick="x2AddW()" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-semibold">เพิ่มกระเป๋า</button>`)};
+window.x2Wallets=()=>{open('x2-w',x.wallets.map(w=>{const tc=Object.keys(x.transfers).find(k=>x.transfers[k]===w.id);return `<div class="flex justify-between items-center border-b border-slate-100 pb-2"><span>${w.emoji} ${esc(w.name)} • <b class="font-num">${formatTHB(bal(w.id))}</b>${tc?`<br><span class="text-xs text-emerald-600">เลือกหมวด "${esc(cn(tc))}" = โอนเข้ากระเป๋านี้</span>`:''}</span><span class="shrink-0"><button onclick="x2MoveW('${w.id}',-1)" class="p-2">▲</button><button onclick="x2MoveW('${w.id}',1)" class="p-2">▼</button><button onclick="x2DelW('${w.id}')" class="text-rose-500 p-2">🗑</button></span></div>`}).join('')+`<div class="flex gap-2"><input id="w-e" value="🏪" class="${I} w-16 text-center"><input id="w-n" placeholder="ชื่อกระเป๋า เช่น 7-11" class="${I}"></div><label class="flex items-start gap-2 text-xs text-slate-600"><input id="w-t" type="checkbox" checked class="mt-0.5"><span>สร้างหมวดหมู่ชื่อเดียวกัน เมื่อเลือกหมวดนี้ระบบจะย้ายเงินจากกระเป๋าที่เลือกในฟอร์มเข้ากระเป๋านี้ให้เอง (ไม่นับเป็นรายจ่าย ไม่ต้องจดซ้ำ)</span></label><button onclick="x2AddW()" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-semibold">เพิ่มกระเป๋า</button>`)};
 window.x2AddW=()=>{const n=$('w-n').value.trim();if(!n)return;const id='w_'+uid(),e=$('w-e').value||'💳';x.wallets.push({id,name:n,emoji:e});
  if($('w-t').checked){const cid='cat_'+uid();state.categories.push({id:cid,name:n,emoji:e,color:'#10b981',type:'expense'});x.transfers[cid]=id;saveState()}
  save();renderAll();x2Wallets()};
+window.x2MoveW=(id,d)=>{const i=x.wallets.findIndex(w=>w.id===id),j=i+d;if(i<0||j<0||j>=x.wallets.length)return;[x.wallets[i],x.wallets[j]]=[x.wallets[j],x.wallets[i]];save();render();const f=$('tx-wallet');if(f)f.value=x.wallets[0].id;x2Wallets()};
 window.x2DelW=id=>{if(x.wallets.length<=1){showToast('ต้องเหลืออย่างน้อย 1 กระเป๋า','error');return}x.wallets=x.wallets.filter(w=>w.id!==id);Object.keys(x.transfers).forEach(k=>{if(x.transfers[k]===id)delete x.transfers[k]});save();renderAll();x2Wallets()};
 
 /* หน้า ยืมเงิน + หน้า ออมสิน */
@@ -105,7 +106,8 @@ window.renderHistoryList=function(){oH2();const L=$('transaction-list'),inp=$('x
  [...L.children].forEach(r=>{const sp=r.querySelectorAll('.text-xs span'),am=r.querySelector('.font-num');if(sp.length<3||!am)return;
   if(sp[2].textContent.trim()!==want){r.remove();return}
   const dl=r.querySelector('button[onclick^="confirmDeleteTx"]'),tid=dl&&(dl.getAttribute('onclick').match(/'(.+?)'/)||[])[1],tr=state.transactions.find(v=>v.id===tid);
-  if(tr&&tr.type==='transfer'){am.textContent='⇄ '+formatTHB(tr.amount);am.className='font-num font-bold text-sm text-slate-500 mr-1';sp[0].textContent='โอน '+wn(tr.walletId)+' → '+wn(tr.toWallet);sp[1].style.display='none';sp[2].style.display='none';const pv=dl.previousElementSibling;if(pv&&pv.textContent==='✏️')pv.remove();n++;return}
+  {const pv=dl&&dl.previousElementSibling;if(pv&&pv.textContent==='✏️')pv.onclick=()=>x2Edit(tid)}
+  if(tr&&tr.type==='transfer'){am.textContent='⇄ '+formatTHB(tr.amount);am.className='font-num font-bold text-sm text-slate-500 mr-1';sp[0].textContent='โอน '+wn(tr.walletId)+' → '+wn(tr.toWallet);sp[1].style.display='none';sp[2].style.display='none';n++;return}
   const tx=am.textContent,v=parseFloat(tx.replace(/[^0-9.]/g,''))||0;sp[1].style.display='none';sp[2].style.display='none';n++;if(tx.trim().startsWith('-'))exp+=v;else inc+=v});
  const sm=$('x2-daysum');if(sm)sm.innerHTML=`<b>📅 ${want}${day===getTodayStr()?' (วันนี้)':''}</b>`+(n?` • ${n} รายการ${exp?` • <span class="text-rose-600 font-bold">จ่าย ${formatTHB(exp)}</span>`:''}${inc?` • <span class="text-emerald-600 font-bold">รับ ${formatTHB(inc)}</span>`:''}`:' • ไม่มีรายการ');
  $('transaction-empty').classList.toggle('hidden',n>0)};
@@ -143,8 +145,21 @@ function upBanner(){if($('x2-up'))return;const b=document.createElement('div');b
 if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller,chk=()=>navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>0);
  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)upBanner()});document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});chk()}
 
+/* หน้าแก้ไขรายการ (มีกระเป๋า + แก้รายการโอนได้) */
+window.x2Edit=id=>{const t=state.transactions.find(v=>v.id===id);if(!t)return;const tr=t.type==='transfer';
+ const wo=sel=>`<option value="">ไม่ระบุกระเป๋า</option>`+x.wallets.map(w=>`<option value="${w.id}" ${w.id===sel?'selected':''}>${w.emoji} ${esc(w.name)}</option>`).join('');
+ open('x2-e',(tr?`<p class="text-xs text-slate-500">รายการโอนระหว่างกระเป๋า</p>`:`<select id="x-ty" class="${I}" onchange="x2ECat()"><option value="expense" ${t.type==='expense'?'selected':''}>รายจ่าย (-)</option><option value="income" ${t.type==='income'?'selected':''}>รายรับ (+)</option></select>`)+
+ `<input id="x-am" type="number" step="any" class="${I}" value="${t.amount}"><input id="x-dt" type="date" class="${I}" value="${t.date}">`+
+ (tr?`<label class="text-xs text-slate-500">จากกระเป๋า</label><select id="x-wf" class="${I}">${wo(t.walletId)}</select><label class="text-xs text-slate-500">เข้ากระเป๋า</label><select id="x-wt" class="${I}">${wo(t.toWallet)}</select>`:`<select id="x-ct" class="${I}"></select><label class="text-xs text-slate-500">กระเป๋า</label><select id="x-wf" class="${I}">${wo(t.walletId)}</select>`)+
+ `<input id="x-nt" class="${I}" value="${esc(t.note)}" placeholder="บันทึกเพิ่มเติม"><button onclick="x2SaveE('${id}')" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-semibold">บันทึกการแก้ไข</button>`);
+ if(!tr)x2ECat(t.categoryId)};
+window.x2ECat=c=>{const ty=$('x-ty').value;$('x-ct').innerHTML=state.categories.filter(k=>k.type===ty).map(k=>`<option value="${k.id}">${k.emoji} ${k.name}</option>`).join('');if(typeof c==='string')$('x-ct').value=c};
+window.x2SaveE=id=>{const t=state.transactions.find(v=>v.id===id),a=parseFloat($('x-am').value),d=$('x-dt').value,wf=$('x-wf').value||undefined;if(!t||!(a>0)||!d){showToast('ข้อมูลไม่ครบ','error');return}
+ if(t.type==='transfer'){const wt=$('x-wt').value;if(!wf||!wt||wf===wt){showToast('เลือกกระเป๋าต้นทางและปลายทางที่ต่างกัน','error');return}t.toWallet=wt}else{t.type=$('x-ty').value;t.categoryId=$('x-ct').value}
+ t.amount=a;t.date=d;t.note=$('x-nt').value.trim();t.walletId=wf;saveState();closeModal('x2-e');renderAll();showToast('แก้ไขรายการแล้ว')};
+
 addEventListener('DOMContentLoaded',()=>{
- [['x2-w','👛 กระเป๋า']].forEach(a=>mk(...a));
+ [['x2-e','✏️ แก้ไขรายการ'],['x2-w','👛 กระเป๋า']].forEach(a=>mk(...a));
  const box=document.createElement('section');box.id='x2-box';box.className='bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-3';
  document.querySelector('main section').insertAdjacentElement('afterend',box);
  ($('cat-budget-box')||$('chart-legend-list')).insertAdjacentHTML('afterend','<div class="pt-3 border-t border-slate-100"><p class="text-xs font-bold text-slate-500 mb-2">📊 รายรับ-รายจ่าย 6 เดือน</p><div class="h-44"><canvas id="x2-chart"></canvas></div></div>');
