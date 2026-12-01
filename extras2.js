@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id),K='wallet_extras2_v1';
 const I='w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm',BT='px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700';
 const TM=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
-let x={quick:[],wallets:[{id:'w_cash',name:'เงินสด',emoji:'💵'},{id:'w_bank',name:'บัญชีธนาคาร',emoji:'🏦'}],debts:[],goals:[],transfers:{},pin:'',dark:false},lastN=0,chart=null;
+let x={quick:[],wallets:[{id:'w_cash',name:'เงินสด',emoji:'💵'},{id:'w_bank',name:'บัญชีธนาคาร',emoji:'🏦'}],debts:[],goals:[],transfers:{},pin:'',dark:false},lastN=0,chart=null,ch={};
 try{Object.assign(x,JSON.parse(localStorage.getItem(K)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(x))}catch(e){}};
 const esc=s=>String(s||'').replace(/"/g,'&quot;').replace(/</g,'&lt;'),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
@@ -82,16 +82,29 @@ function render(){renderGoals();renderDebts();const pb=$('x2-pin-btn');if(pb)pb.
  if(exp>0)msg+=bud>0&&proj>bud?` • ถ้าใช้ในอัตรานี้ งบจะหมดวันที่ ${Math.min(dim,Math.ceil(bud/avg))}`:` • คาดว่าสิ้นเดือนใช้ ~${formatTHB(Math.round(proj))} (อยู่ในงบ)`;
  const cs={};mt.forEach(t=>cs[t.categoryId]=(cs[t.categoryId]||0)+ +t.amount);const tp=Object.entries(cs).sort((a,b)=>b[1]-a[1])[0],tc=tp&&state.categories.find(c=>c.id===tp[0]);
  if(tc)msg+=` • หมวดที่ใช้มากสุด: ${tc.emoji} ${tc.name} ${formatTHB(tp[1])}`;
- const un=unB(),rows=x.wallets.map(w=>[w.emoji,w.name,bal(w.id)]);if(un)rows.push(['❔','ไม่ระบุ',un]);const tot=rows.reduce((s,r)=>s+r[2],0);
+ const un=unB(),rows=x.wallets.map(w=>[w.emoji,w.name,bal(w.id)]);if(un)rows.push(['❔','ไม่ระบุ',un]);const tot=rows.reduce((s,r)=>s+r[2],0);const wb=$('widget-balance');if(wb)wb.textContent=formatTHB(tot);
  b.innerHTML=`<div class="flex justify-between items-center"><p class="font-bold text-slate-900">👛 กระเป๋าตังค์</p><button onclick="x2Wallets()" class="${BT}">⚙️ จัดการ</button></div>
  <div class="space-y-2">${rows.map(r=>`<div class="flex items-center justify-between rounded-2xl border border-slate-200 p-3"><div class="flex items-center gap-3 min-w-0"><span class="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-xl shrink-0">${r[0]}</span><span class="font-semibold text-slate-800 truncate">${esc(r[1])}</span></div><span class="font-num font-bold ${r[2]<0?'text-rose-600':'text-slate-900'}">${formatTHB(r[2])}</span></div>`).join('')}
  <div class="flex justify-between px-1 pt-1 text-sm"><span class="text-slate-500">รวมทุกกระเป๋า</span><b class="font-num">${formatTHB(tot)}</b></div></div>
 ${unT().length?`<button onclick="x2Assign()" class="${BT} w-full">🔄 ย้ายรายการเก่าที่ "ไม่ระบุ" เข้ากระเป๋า</button>`:''}
  <p class="text-xs text-slate-600 leading-relaxed">📈 ${msg}</p>`;
+ const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+ const sr=(p,q,ty)=>state.transactions.filter(t=>t.type===ty&&t.date>=p&&t.date<=q).reduce((s,t)=>s+ +t.amount,0);
+ const bar=(id,labels,inc,exp)=>{const c=$(id);if(!c)return;if(ch[id])ch[id].destroy();ch[id]=new Chart(c,{type:'bar',data:{labels,datasets:[{label:'รายรับ',data:inc,backgroundColor:'#10b981'},{label:'รายจ่าย',data:exp,backgroundColor:'#f43f5e'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:10}}}},scales:{y:{ticks:{font:{size:10}}},x:{ticks:{font:{size:10},maxRotation:0,autoSkip:true}}}}})};
  const ms=[];for(let i=5;i>=0;i--)ms.push(new Date(n.getFullYear(),n.getMonth()-i,1));
- const sum=(m,ty)=>state.transactions.filter(t=>t.type===ty&&(t.date||'').startsWith(`${m.getFullYear()}-${String(m.getMonth()+1).padStart(2,'0')}`)).reduce((s,t)=>s+ +t.amount,0);
- if(chart){chart.destroy();chart=null}
- if($('x2-chart'))chart=new Chart($('x2-chart'),{type:'bar',data:{labels:ms.map(m=>TM[m.getMonth()]),datasets:[{label:'รายรับ',data:ms.map(m=>sum(m,'income')),backgroundColor:'#10b981'},{label:'รายจ่าย',data:ms.map(m=>sum(m,'expense')),backgroundColor:'#f43f5e'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:10}}}},scales:{y:{ticks:{font:{size:10}}},x:{ticks:{font:{size:10}}}}}});
+ const me=m=>iso(new Date(m.getFullYear(),m.getMonth()+1,0));
+ bar('x2-chart',ms.map(m=>TM[m.getMonth()]),ms.map(m=>sr(iso(m),me(m),'income')),ms.map(m=>sr(iso(m),me(m),'expense')));
+ const w0=new Date(n.getFullYear(),n.getMonth(),n.getDate()-((n.getDay()+6)%7)),wk=[];
+ for(let i=7;i>=0;i--){const p=new Date(w0.getFullYear(),w0.getMonth(),w0.getDate()-7*i),q=new Date(p.getFullYear(),p.getMonth(),p.getDate()+6);wk.push([iso(p),iso(q),`${p.getDate()}/${p.getMonth()+1}`])}
+ bar('x2-cw',wk.map(v=>v[2]),wk.map(v=>sr(v[0],v[1],'income')),wk.map(v=>sr(v[0],v[1],'expense')));
+ const mm=(state.selectedMonthFilter&&state.selectedMonthFilter!=='all')?state.selectedMonthFilter:ym,[my,mo]=mm.split('-').map(Number),dn=new Date(my,mo,0).getDate(),ds=Array.from({length:dn},(_,i)=>`${mm}-${String(i+1).padStart(2,'0')}`);
+ bar('x2-cd',ds.map((_,i)=>i+1),ds.map(v=>sr(v,v,'income')),ds.map(v=>sr(v,v,'expense')));
+ const we=new Date(w0.getFullYear(),w0.getMonth(),w0.getDate()+6),lb=$('x2-wk-label');if(lb)lb.textContent=`(${w0.getDate()} ${TM[w0.getMonth()]} – ${we.getDate()} ${TM[we.getMonth()]})`;
+ const wg={};state.transactions.filter(t=>t.type==='expense'&&t.date>=wk[7][0]&&t.date<=wk[7][1]).forEach(t=>wg[t.categoryId]=(wg[t.categoryId]||0)+ +t.amount);
+ const wr=Object.entries(wg).map(([id,v])=>{const c=state.categories.find(k=>k.id===id)||{name:'อื่น ๆ',emoji:'📌',color:'#94a3b8'};return{n:`${c.emoji} ${c.name}`,v,c:c.color}}).sort((p,q)=>q.v-p.v),wt=wr.reduce((s,r)=>s+r.v,0);
+ if(ch.wd){ch.wd.destroy();ch.wd=null}
+ const wc=$('x2-wd');if(wc){wc.parentElement.style.display=wt?'':'none';if(wt)ch.wd=new Chart(wc,{type:'doughnut',data:{labels:wr.map(r=>r.n),datasets:[{data:wr.map(r=>r.v),backgroundColor:wr.map(r=>r.c),borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:true,cutout:'66%',plugins:{legend:{display:false}}}})}
+ const wl=$('x2-wd-leg');if(wl)wl.innerHTML=wt?wr.map(r=>`<div class="flex justify-between text-xs py-0.5"><span class="flex items-center gap-2"><i class="w-2.5 h-2.5 rounded-full inline-block" style="background:${r.c}"></i>${r.n}</span><span class="font-num"><b>${formatTHB(r.v)}</b> <span class="text-slate-400">(${Math.round(r.v/wt*100)}%)</span></span></div>`).join(''):'<p class="text-center text-xs text-slate-400 py-4">ยังไม่มีรายจ่ายในสัปดาห์นี้</p>';
  const w=$('tx-wallet');if(w){const v=w.value;w.innerHTML=x.wallets.map(k=>`<option value="${k.id}">${k.emoji} ${esc(k.name)}</option>`).join('');if(v&&x.wallets.some(k=>k.id===v))w.value=v}}
 const oR=window.renderAll;window.renderAll=function(){oR();render()};
 
@@ -140,6 +153,9 @@ window.exportCSV=()=>{if(!state.transactions.length){showToast('ยังไม�
  dl(`expense-report-${getTodayStr()}.csv`,'\uFEFF'+[H.join(','),...R].join('\n'),'text/csv;charset=utf-8;');showToast('ส่งออกไฟล์ CSV เรียบร้อยแล้ว')};
 const oE=window.exSaveEdit;window.exSaveEdit=id=>{const t=state.transactions.find(v=>v.id===id),w=$('e-wallet');if(t&&w)t.walletId=w.value;oE(id)};
 
+window.exportWidgetJSON=()=>{const ym=getCurrentMonthStr(),m=state.transactions.filter(t=>(t.date||'').startsWith(ym)),sm=ty=>m.filter(t=>t.type===ty).reduce((s,t)=>s+ +t.amount,0),inc=sm('income'),exp=sm('expense'),bud=+state.monthlyBudget||0,un=unB(),ws=x.wallets.map(w=>({name:w.name,balance:bal(w.id)}));if(un)ws.push({name:'ไม่ระบุ',balance:un});
+ dl('expense_widget.json',JSON.stringify({balance:ws.reduce((t,w)=>t+w.balance,0),income:inc,expense:exp,budget:bud,remaining:bud-exp,wallets:ws,updatedAt:new Date().toISOString()},null,2),'application/json');showToast('ดาวน์โหลด expense_widget.json แล้ว')};
+
 /* แจ้งเวอร์ชันใหม่ */
 function upBanner(){if($('x2-up'))return;const b=document.createElement('div');b.id='x2-up';b.style.cssText='position:fixed;left:12px;right:12px;bottom:4.5rem;z-index:60';b.innerHTML='<button class="w-full py-3 rounded-2xl bg-slate-900 text-white font-semibold shadow-lg">🔄 มีเวอร์ชันใหม่ แตะเพื่ออัปเดต</button>';b.onclick=()=>location.reload();document.body.appendChild(b)}
 if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller,chk=()=>navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>0);
@@ -162,7 +178,8 @@ addEventListener('DOMContentLoaded',()=>{
  [['x2-e','✏️ แก้ไขรายการ'],['x2-w','👛 กระเป๋า']].forEach(a=>mk(...a));
  const box=document.createElement('section');box.id='x2-box';box.className='bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-3';
  document.querySelector('main section').insertAdjacentElement('afterend',box);
- ($('cat-budget-box')||$('chart-legend-list')).insertAdjacentHTML('afterend','<div class="pt-3 border-t border-slate-100"><p class="text-xs font-bold text-slate-500 mb-2">📊 รายรับ-รายจ่าย 6 เดือน</p><div class="h-44"><canvas id="x2-chart"></canvas></div></div>');
+ $('chart-legend-list').insertAdjacentHTML('afterend','<div class="pt-3 border-t border-slate-100"><p class="text-xs font-bold text-slate-500 mb-2">🍩 สัดส่วนรายจ่ายรายสัปดาห์ <span id="x2-wk-label" class="font-normal"></span></p><div class="w-48 mx-auto aspect-square"><canvas id="x2-wd"></canvas></div><div id="x2-wd-leg" class="mt-2"></div></div>');
+ ($('cat-budget-box')||$('chart-legend-list')).insertAdjacentHTML('afterend','<div class="pt-3 border-t border-slate-100 space-y-5">'+[['x2-chart','📊 รายรับ-รายจ่าย รายเดือน (6 เดือน)'],['x2-cw','📊 รายสัปดาห์ (8 สัปดาห์ล่าสุด)'],['x2-cd','📊 รายวัน (เดือนที่เลือก)']].map(a=>`<div><p class="text-xs font-bold text-slate-500 mb-2">${a[1]}</p><div class="h-44"><canvas id="${a[0]}"></canvas></div></div>`).join('')+'</div>');
  $('tx-note').parentElement.insertAdjacentHTML('beforebegin',`<div><label class="block text-xs font-semibold text-slate-600 mb-1">กระเป๋า</label><select id="tx-wallet" class="${I}"></select></div>`);
  const sb=document.querySelector('#modal-settings .border-t'),ST='w-full py-2.5 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 text-left text-sm font-semibold text-slate-700 block';
  if(sb)sb.insertAdjacentHTML('afterbegin',`<button id="x2-pin-btn" onclick="closeModal('modal-settings');x2Pin()" class="${ST}">🔒 ตั้ง PIN</button><button onclick="x2Dark()" class="${ST}">🌙 สลับโหมดมืด</button>`);
