@@ -96,7 +96,8 @@ ${unT().length?`<button onclick="x2Assign()" class="${BT} w-full">🔄 ย้า
  bar('x2-chart',ms.map(m=>TM[m.getMonth()]),ms.map(m=>sr(iso(m),me(m),'income')),ms.map(m=>sr(iso(m),me(m),'expense')));
  const w0=new Date(n.getFullYear(),n.getMonth(),n.getDate()-((n.getDay()+6)%7)),wk=[];
  for(let i=7;i>=0;i--){const p=new Date(w0.getFullYear(),w0.getMonth(),w0.getDate()-7*i),q=new Date(p.getFullYear(),p.getMonth(),p.getDate()+6);wk.push([iso(p),iso(q),`${p.getDate()}/${p.getMonth()+1}`])}
- bar('x2-cw',wk.map(v=>v[2]),wk.map(v=>sr(v[0],v[1],'income')),wk.map(v=>sr(v[0],v[1],'expense')));
+ const wd=Array.from({length:7},(_,i)=>iso(new Date(w0.getFullYear(),w0.getMonth(),w0.getDate()+i)));
+ bar('x2-cw',['จ.','อ.','พ.','พฤ.','ศ.','ส.','อา.'],wd.map(v=>sr(v,v,'income')),wd.map(v=>sr(v,v,'expense')));
  const mm=(state.selectedMonthFilter&&state.selectedMonthFilter!=='all')?state.selectedMonthFilter:ym,[my,mo]=mm.split('-').map(Number),dn=new Date(my,mo,0).getDate(),ds=Array.from({length:dn},(_,i)=>`${mm}-${String(i+1).padStart(2,'0')}`);
  bar('x2-cd',ds.map((_,i)=>i+1),ds.map(v=>sr(v,v,'income')),ds.map(v=>sr(v,v,'expense')));
  const we=new Date(w0.getFullYear(),w0.getMonth(),w0.getDate()+6),lb=$('x2-wk-label');if(lb)lb.textContent=`(${w0.getDate()} ${TM[w0.getMonth()]} – ${we.getDate()} ${TM[we.getMonth()]})`;
@@ -179,7 +180,7 @@ addEventListener('DOMContentLoaded',()=>{
  const box=document.createElement('section');box.id='x2-box';box.className='bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-3';
  document.querySelector('main section').insertAdjacentElement('afterend',box);
  $('chart-legend-list').insertAdjacentHTML('afterend','<div class="pt-3 border-t border-slate-100"><p class="text-xs font-bold text-slate-500 mb-2">🍩 สัดส่วนรายจ่ายรายสัปดาห์ <span id="x2-wk-label" class="font-normal"></span></p><div class="w-48 mx-auto aspect-square"><canvas id="x2-wd"></canvas></div><div id="x2-wd-leg" class="mt-2"></div></div>');
- ($('cat-budget-box')||$('chart-legend-list')).insertAdjacentHTML('afterend','<div class="pt-3 border-t border-slate-100 space-y-5">'+[['x2-chart','📊 รายรับ-รายจ่าย รายเดือน (6 เดือน)'],['x2-cw','📊 รายสัปดาห์ (8 สัปดาห์ล่าสุด)'],['x2-cd','📊 รายวัน (เดือนที่เลือก)']].map(a=>`<div><p class="text-xs font-bold text-slate-500 mb-2">${a[1]}</p><div class="h-44"><canvas id="${a[0]}"></canvas></div></div>`).join('')+'</div>');
+ ($('cat-budget-box')||$('chart-legend-list')).insertAdjacentHTML('afterend','<div class="pt-3 border-t border-slate-100 space-y-5">'+[['x2-cd','📊 รายวัน (เดือนนี้)'],['x2-cw','📊 รายสัปดาห์นี้ จันทร์–อาทิตย์ (รับ/ใช้วันไหนบ้าง)'],['x2-chart','📊 รายเดือน (6 เดือนล่าสุด)']].map(a=>`<div><p class="text-xs font-bold text-slate-500 mb-2">${a[1]}</p><div class="h-44"><canvas id="${a[0]}"></canvas></div></div>`).join('')+'</div>');
  $('tx-note').parentElement.insertAdjacentHTML('beforebegin',`<div><label class="block text-xs font-semibold text-slate-600 mb-1">กระเป๋า</label><select id="tx-wallet" class="${I}"></select></div>`);
  const sb=document.querySelector('#modal-settings .border-t'),ST='w-full py-2.5 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 text-left text-sm font-semibold text-slate-700 block';
  if(sb)sb.insertAdjacentHTML('afterbegin',`<button id="x2-pin-btn" onclick="closeModal('modal-settings');x2Pin()" class="${ST}">🔒 ตั้ง PIN</button><button onclick="x2Dark()" class="${ST}">🌙 สลับโหมดมืด</button>`);
