@@ -1,4 +1,4 @@
-const CACHE="wallet-v6",FILES=["./","./index.html","./manifest.json","./extras.js","./extras2.js","./icon-192.png","./icon-512.png"],
+const CACHE="wallet-v8",FILES=["./","./index.html","./manifest.json","./extras.js","./extras2.js","./icon-192.png","./icon-512.png"],
 CDN=["https://cdn.tailwindcss.com","https://unpkg.com/lucide@latest","https://cdn.jsdelivr.net/npm/chart.js","https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js","https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>Promise.all([...FILES.map(f=>c.add(f).catch(()=>0)),...CDN.map(u=>c.add(new Request(u,{mode:"no-cors"})).catch(()=>0))])));self.skipWaiting()});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE&&k!=="shared").map(k=>caches.delete(k)))));self.clients.claim()});
