@@ -158,15 +158,19 @@ window.exportWidgetJSON=()=>{const ym=getCurrentMonthStr(),m=state.transactions.
  dl('expense_widget.json',JSON.stringify({balance:ws.reduce((t,w)=>t+w.balance,0),income:inc,expense:exp,budget:bud,remaining:bud-exp,wallets:ws,updatedAt:new Date().toISOString()},null,2),'application/json');showToast('ดาวน์โหลด expense_widget.json แล้ว')};
 
 /* ตรวจธนาคารจากสลิป -> เลือกกระเป๋าอัตโนมัติ */
-const BK=[/scb|ไทยพาณิช|siam commercial/i,/ktb|krungthai|กรุงไทย/i,/kbank|kasikorn|กสิกร|k plus/i,/bbl|bangkok bank|ธนาคารกรุงเทพ/i,/ttb|ทหารไทย|ธนชาต/i,/krungsri|กรุงศรี/i,/gsb|ออมสิน/i,/true ?money|ทรูมันนี่/i];
+const BK=[/scb|s\.c\.b|ไทย ?พาณ|siam commercial/i,/ktb|krungthai|กรุงไทย/i,/kbank|kasikorn|กสิกร|k plus/i,/bbl|bangkok bank|ธนาคารกรุงเทพ/i,/ttb|ทหารไทย|ธนชาต/i,/krungsri|กรุงศรี/i,/gsb|ออมสิน/i,/true ?money|ทรูมันนี่/i];
 const senderBank=raw=>{const to=raw.search(/ไปยัง|ผู้รับ|\bto\b/i);let best=-1,bi=1e9;BK.forEach((re,i)=>{const m=re.exec(raw);if(m&&(to<0||m.index<to)&&m.index<bi){bi=m.index;best=i}});return best};
+const slipHue=url=>new Promise(res=>{if(!url)return res(null);const im=new Image();im.onerror=()=>res(null);im.onload=()=>{const W=60,H=Math.max(5,Math.round(im.height/im.width*W)),c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.drawImage(im,0,0,W,H);
+ const d=g.getImageData(0,0,W,Math.max(1,Math.round(H*.2))).data;let R=0,G=0,B=0,n=0;for(let i=0;i<d.length;i+=4){const mx=Math.max(d[i],d[i+1],d[i+2]),mn=Math.min(d[i],d[i+1],d[i+2]);if(mx-mn>50){R+=d[i];G+=d[i+1];B+=d[i+2];n++}}
+ if(n<W*3)return res(null);R/=n;G/=n;B/=n;const mx=Math.max(R,G,B),dl=mx-Math.min(R,G,B);let h=mx===R?((G-B)/dl)%6:mx===G?(B-R)/dl+2:(R-G)/dl+4;res((h*60+360)%360)};im.src=url});
 window.x2PW=v=>{const f=$('tx-wallet');if(f)f.value=v};
 window.x2RenW=id=>{const w=x.wallets.find(k=>k.id===id);if(!w)return;const n=prompt('ชื่อกระเป๋า',w.name);if(!n||!n.trim())return;w.name=n.trim();
  Object.keys(x.transfers).forEach(k=>{if(x.transfers[k]===id){const c=state.categories.find(v=>v.id===k);if(c)c.name=w.name}});save();saveState();renderAll();x2Wallets()};
 const oUp2=window.handleSlipUpload;
 window.handleSlipUpload=async function(e,share){await oUp2(e,share);if(!state.currentSlipDataUrl)return;
- const raw=$('ocr-raw-text').textContent||'',b=senderBank(raw),sel=$('tx-wallet');if(!sel)return;const w=b>=0&&x.wallets.find(k=>BK[b].test(k.name));
- if(w){sel.value=w.id;showToast(`🏦 ตรวจพบสลิป ${w.name} เลือกกระเป๋าให้แล้ว`)}else if(share)showToast('ไม่แน่ใจว่าสลิปของธนาคารไหน กรุณาเลือกกระเป๋าเอง','error');
+ const raw=$('ocr-raw-text').textContent||'',b=senderBank(raw),sel=$('tx-wallet');if(!sel)return;let w=b>=0&&x.wallets.find(k=>BK[b].test(k.name)),how='';
+ if(!w){const h=await slipHue(state.currentSlipDataUrl);if(h!==null&&h>=245&&h<=300){w=x.wallets.find(k=>BK[0].test(k.name));how=' (ดูจากสีสลิป)'}}
+ if(w){sel.value=w.id;showToast(`🏦 ตรวจพบสลิป ${w.name}${how} เลือกกระเป๋าให้แล้ว`)}else if(share)showToast('ไม่แน่ใจว่าสลิปของธนาคารไหน กรุณาเลือกกระเป๋าเอง','error');
  const pa=$('p-amt');if(share&&pa&&!$('p-wallet'))pa.insertAdjacentHTML('afterend',`<select id="p-wallet" class="${I}" onchange="x2PW(this.value)">${x.wallets.map(k=>`<option value="${k.id}" ${k.id===sel.value?'selected':''}>${k.emoji} ${esc(k.name)}</option>`).join('')}</select>`)};
 
 /* แจ้งเวอร์ชันใหม่ */
